@@ -78,7 +78,7 @@ button.press,.d.press{transform:scale(.92);transition-duration:.1s}
 :root{--pb:#172033;--pi:#fff}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--pb:#b9c0d0;--pi:#10141f}}
 :root[data-theme=dark]{--pb:#b9c0d0;--pi:#10141f}
-button.press:not(.d){filter:brightness(1.25)}
+button.press:not(.d){box-shadow:inset 0 0 0 100px color-mix(in srgb,var(--ink) 16%,transparent)!important}
 main{position:relative}#grid{align-content:start}
 dialog[open]{animation:dlg-in .32s cubic-bezier(.2,.9,.3,1)}
 dialog[open]::backdrop{animation:fade-in .32s ease}
@@ -183,7 +183,7 @@ $('#pv').innerHTML=f.length?Array.from({length:28},(_,i)=>{const x=f[i%f.length]
 $('#len').textContent=f.length?`Длина цикла, дней: ${f.length}. Ниже первые 28 дней.`:''};
 const show=()=>{const y=D.scrollTop;
 open(`<label>Название календаря<input id="nm" class="wide" value="${esc(name)}"></label>
-<h3>1. Виды смен</h3>${T.map((x,i)=>`<div class="ty"><input type="color" data-f="color" value="${esc(x.color)}" aria-label="Цвет"><input data-f="name" value="${esc(x.name)}" placeholder="Название" aria-label="Название"><button data-rt="${i}" aria-label="Удалить вид смены"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label>Часы<input type="number" data-f="hours" value="${x.hours||''}"></label><label>Оплата, ₽<input type="number" data-f="pay" value="${x.pay||''}"></label><details style="grid-column:1/-1"><summary>Расчёт оплаты</summary><label>Тип дня<select data-f="kind" class="wide">${[['','Определять самому'],['work','Рабочая смена'],['off','Выходной']].map(([v,n])=>`<option value="${v}" ${(x.kind||'')===v?'selected':''}>${n}</option>`).join('')}</select></label><label>Сумма выше это<select data-f="pm" class="wide"><option value="">за смену</option><option value="hour" ${x.pm==='hour'?'selected':''}>за час</option></select></label>${[['ot','Час переработки, ₽'],['night','Ночных часов в смене'],['np','Доплата за ночной час, ₽']].map(([f,n])=>`<label>${n}<input type="number" min="0" class="wide" data-f="${f}" value="${x[f]||''}"></label>`).join('')}</details></div>`).join('')}
+<h3>1. Виды смен</h3>${T.map((x,i)=>`<div class="ty"><input type="color" data-f="color" value="${esc(x.color)}" aria-label="Цвет"><input data-f="name" value="${esc(x.name)}" placeholder="Название" aria-label="Название"><button data-rt="${i}" aria-label="Удалить вид смены"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><label>Часы<input type="number" data-f="hours" value="${x.hours||''}"></label><label>Оплата, ₽<input type="number" data-f="pay" value="${x.pay||''}"></label><details style="grid-column:1/-1"><summary>Расчёт оплаты</summary><label>Тип дня<select data-f="kind" class="wide">${[['','Определять самому'],['work','Рабочая смена'],['off','Выходной']].map(([v,n])=>`<option value="${v}" ${(x.kind||'')===v?'selected':''}>${n}</option>`).join('')}</select></label><label>Как считать оплату<select data-f="pm" class="wide"><option value="">за смену</option><option value="hour" ${x.pm==='hour'?'selected':''}>за час</option></select></label>${[['ot','Час переработки, ₽'],['night','Ночных часов в смене'],['np','Доплата за ночной час, ₽']].map(([f,n])=>`<label>${n}<input type="number" min="0" class="wide" data-f="${f}" value="${x[f]||''}"></label>`).join('')}</details></div>`).join('')}
 <button class="wide" id="nt2">Новый вид смены</button>
 <h3>2. Порядок цикла</h3><p>Нажимайте на смены, чтобы добавить блок в конец.</p><div class="chips">${T.map((x,i)=>`<button data-a="${i}" style="border-bottom:5px solid ${esc(x.color)}">+ ${esc(x.name||'без названия')}</button>`).join('')}</div>
 ${Q.map((q,i)=>`<div class="bl"><select aria-label="Смена">${T.map((x,j)=>`<option value="${j}" ${j==q.t?'selected':''}>${esc(x.name||'без названия')}</option>`).join('')}</select><input type="number" min="1" value="${q.n}" aria-label="Дней подряд"><button data-up="${i}" aria-label="Выше"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button><button data-cp="${i}" aria-label="Копировать"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}
@@ -339,33 +339,73 @@ draw();
  document.head.appendChild(st);
  const bar=paintBar;paintBar=function(){bar();$('main').classList.toggle('painting',brush!=null);
   document.querySelectorAll('#brush .chips button[style]').forEach(b=>{const c=b.style.borderBottomColor;b.removeAttribute('style');b.style.setProperty('--c',c);b.insertAdjacentHTML('afterbegin','<i></i>')})};
+ const A=!!window.Android;
+ const g7=(a,c)=>`<div class="g7">${a.map((x,i)=>`<i class="c ${c?.[i]||''}">${x}</i>`).join('')}</div>`;
+ const SCENES={
+  sched:()=>`<div class="sc"><div class="pr">${['2/2','3/3','5/2','7/7','2/2/3','1/3'].map(x=>`<b>${x}</b>`).join('')}</div><div class="g14" id="sg"></div><div class="cap">Жёлтые дни рабочие, зелёные выходные</div></div>`,
+  day:()=>`<div class="sc day">${g7([13,14,15,16,17,18,19],['','o','tp','','o','o',''])}<div class="sheet"><b>Смена и часы</b><b>Заметка</b><b>Отпуск</b><b>Премия или штраф</b></div></div>`,
+  brush:()=>`<div class="sc"><div class="pr"><b>День</b><b>Выходной</b><b class="pk">Праздник</b></div><div class="g7 rel">${[1,2,3,4,5,6,7].map(n=>`<i class="c p" style="animation-delay:${(n-1)*.3}s">${n}</i>`).join('')}<u class="fg"></u></div><div class="cap">Выберите «Праздник», зажмите палец и проведите по дням</div></div>`,
+  hol:()=>`<div class="sc">${g7([1,2,3,4,5,6,7],['hd1','hd2','','','o','o',''])}<div class="cap"><s class="dr"></s> праздник &nbsp; <s class="do2"></s> сокращённый день</div></div>`,
+  note:()=>`<div class="sc ns"><div class="ta"><span class="typ">Сдать отчёт в 15:00</span></div><div class="g7"><i class="c">14</i><i class="c o">15<small class="nn">Сдать отчёт</small></i><i class="c">16</i></div><div class="cap">Запись видна прямо в клетке дня</div></div>`,
+  nlist:()=>`<div class="sc"><div class="ni a"><b>15.12</b>Сдать отчёт в 15:00</div><div class="ni"><b>20.12</b>Совещание в 10:00</div><div class="ni"><b>31.12</b>Забрать документы</div><div class="cap">Нажмите на запись: откроется этот день</div></div>`,
+  cfg:()=>`<div class="sc cf">${g7([1,2,3,4,5,6,7])}<div class="cap">Тема, цвет, форма клеток, начало недели</div></div>`};
  const STEPS=[
-  [null,'«Универсальный календарь Ритм»','Календарь смен, заметок и заработка. Покажу всё за минуту.'],
-  ['#set','Сначала настройте график','Кнопка «График»: задайте смены, сколько дней длится каждая, часы, оплату и дату начала цикла.'],
-  ['#grid','Дни','Нажмите на день, чтобы изменить смену или записать заметку. Свайп влево и вправо листает месяцы.'],
-  ['#br','Кисть','Выберите смену, «Праздник» или «Короче» и нажмите на день. Можно зажать и провести по нескольким сразу.'],
-  ['#title','Весь год','Нажмите на название месяца, чтобы увидеть год целиком.'],
-  ['#today','Сегодня','Текущая смена, ближайшая перемена и две недели вперёд.'],
-  ['#stats','Часы и деньги','Итог за месяц. Рядом кнопка с доходами за год.'],
-  ['#tabs','Несколько календарей','Например, «Работа» и «Личное». Кнопка «+» добавляет новый.'],
-  ['#bak','Резервная копия','Сохраните данные, чтобы не потерять их при смене телефона.'],
-  ['#cfg','Настройки','Тема, цвета и вид клеток, а в приложении также уведомления и Google Календарь.'],
-  ['#help','Забыли что-то?','Кнопка «?» запустит это обучение снова.']];
- let n=0,box;
- const stop=()=>{box?.remove();box=null;try{localStorage.setItem('ritm-tour','1')}catch(e){}};
- const show=()=>{const[sel,t,p]=STEPS[n],el=sel&&$(sel),r=el?.getBoundingClientRect();
-  const s=box.firstElementChild,tip=box.lastElementChild;
+  [null,'«Универсальный календарь Ритм»','Календарь смен с часами, зарплатой, заметками и отпусками. Покажу главное за минуту.'],
+  ['#set','График','Нажмите «График», выберите готовый график или соберите свой, укажите дату начала цикла и оплату.','sched'],
+  ['#grid [data-d$="-15"]','День','Нажмите на любой день: можно сменить смену и часы, записать заметку, поставить отпуск, добавить премию или штраф.','day'],
+  ['#grid [data-d$="-15"]','Заметка к дню','Пишите заметку прямо в окне дня. Она сохраняется сразу и видна в самой клетке календаря.','note'],
+  ['#title','Месяцы и год','Листайте месяцы свайпом влево и вправо или стрелками. Нажмите на название месяца, чтобы увидеть весь год.'],
+  ['#br','Кисть','Быстро менять много дней сразу: нажмите «Кисть», выберите смену, «Праздник» или сокращённый день и проведите пальцем по дням. «Отменить» вернёт всё как было.','brush'],
+  ['#grid .d.hol','Праздники','Красная точка на дне: праздник по календарю РФ. Оранжевая: сокращённый день. График они не меняют, отметьте их кистью.','hol'],
+  ['#today','Сегодня','Ваша смена сегодня, ближайшая перемена и полоска на две недели вперёд.'],
+  ['#stats','Итоги','Часы, количество смен и сумма за месяц. Кнопка «Доходы за год» открывает отчёт.'],
+  ['#list','Все заметки','Все записи списком по датам. Нажмите на запись, откроется этот день. Заметки входят в резервную копию.'+(A?' Заметка на завтра приходит в уведомлении и видна в виджете.':''),'nlist'],
+  ['#tabs','Календари','Например, «Работа» и «Личное»: у каждого свой график и заметки. Кнопка «+» добавляет новый.'],
+  ['#cfg','Настройки','Свой вид календаря.'+(A?' Здесь же уведомления о завтрашней смене и импорт из Google Календаря.':'')+' Там же «Обратная связь».','cfg'],
+  ['#bak','Копия','Сохраняйте резервную копию в файл: она спасёт данные при смене телефона.'],
+  ['#help','Готово','Забыли что-то? Нажмите «?», и обучение начнётся снова.']];
+ const css2=document.createElement('style');
+ css2.textContent=`#tip{max-height:84vh;overflow:auto}#dots{display:flex;gap:3px;margin:0 0 10px}#dots i{flex:1;height:3px;border-radius:2px;background:var(--line)}#dots i.on{background:var(--acc)}
+ .sc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 12px;overflow:hidden;position:relative}
+ .sc .cap{font-size:12px;color:var(--mute);margin-top:8px;text-align:center}
+ .sc .pr{display:flex;gap:6px;margin-bottom:8px}.sc .pr b{flex:1;text-align:center;font-size:12px;padding:5px 0;border:1px solid var(--line);border-radius:8px;white-space:nowrap}.sc .pr b.on,.sc .pr b.pk{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+ .g7,.g14{display:grid;gap:4px}.g7{grid-template-columns:repeat(7,1fr)}.g14{grid-template-columns:repeat(7,1fr)}.rel{position:relative}
+ .sc .c{height:30px;display:grid;place-items:center;font-size:12px;font-weight:700;font-style:normal;border-radius:7px;background:#f2b33d99;color:#1e1f26;position:relative}.sc .c.o{background:#4bb79a99}
+ .sc .tp{animation:tp 5s infinite}@keyframes tp{0%,12%{box-shadow:none}18%,30%{box-shadow:0 0 0 3px var(--acc)}36%,100%{box-shadow:none}}
+ .day{height:170px}.sheet{position:absolute;left:10px;right:10px;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:12px 12px 0 0;padding:8px 12px;display:grid;gap:6px;animation:sh 5s infinite}.sheet b{font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}
+ @keyframes sh{0%,28%{transform:translateY(105%)}40%,88%{transform:none}98%,100%{transform:translateY(105%)}}
+ .sc .p{animation:pt 6s infinite}@keyframes pt{0%,15%{background:#f2b33d99}17%,80%{background:#d9659b;color:#fff}90%,100%{background:#f2b33d99}}
+ .fg{position:absolute;top:50%;left:7%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:#1e1f26e6;border:3px solid #fff;box-sizing:border-box;animation:fg 6s infinite}@keyframes fg{0%,13%{opacity:0;left:7%}15%{opacity:1;left:7%}45%{opacity:1;left:93%}55%,100%{opacity:0;left:93%}}
+ .hd1:after,.hd2:after,.dr,.do2{background:#e5534b}.hd1:after,.hd2:after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:4px;animation:pl 1.4s infinite}.hd2:after,.do2{background:#e8a33d}.dr,.do2{display:inline-block;width:9px;height:9px;border-radius:5px}@keyframes pl{50%{transform:scale(1.6)}}
+ .cf{animation:th 8s infinite steps(1)}@keyframes th{0%{background:#14161c}34%{background:#f4f5f8}67%{background:#14161c}}.cf .c{animation:cs 8s infinite steps(1)}@keyframes cs{0%{border-radius:3px;background:#8d9cffcc}34%{border-radius:8px;background:#3b82f6cc}67%{border-radius:50%;background:#10a37fcc}}
+ .ns .ta{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;min-height:20px}.typ{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;max-width:0;border-right:2px solid var(--acc);animation:typ 6s infinite steps(19)}@keyframes typ{0%{max-width:0}40%,88%{max-width:20ch}100%{max-width:0}}
+ .ns .g7{grid-template-columns:repeat(3,1fr)} .ns .c{flex-direction:column;display:flex;justify-content:center;height:44px}.nn{font-size:9px;font-weight:600;opacity:0;animation:nn 6s infinite}@keyframes nn{0%,42%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
+ .ni{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px;font-size:13px}.ni b{margin-right:8px;color:var(--mute)}.ni.a{animation:ia 4s infinite}@keyframes ia{0%,35%{box-shadow:none}45%,70%{box-shadow:0 0 0 2px var(--acc)}80%,100%{box-shadow:none}}
+ @media(max-height:640px){.sc{display:none}}`;
+ document.head.appendChild(css2);
+ let n=0,box,run=0,tick,cur;
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const find=s=>{let e=s&&document.querySelector(s);if(!e&&s?.includes('.hol'))e=document.querySelector('#grid [data-d$="-15"]');const r=e?.getBoundingClientRect();return r&&r.width?e:null};
+ const place=()=>{if(!box)return;const el=find(cur),r=el?.getBoundingClientRect(),s=box.querySelector('#spot'),tip=box.querySelector('#tip');
   s.style.cssText=r?`left:${r.left-4}px;top:${r.top-4}px;width:${r.width+8}px;height:${r.height+8}px`:'left:50%;top:50%;width:0;height:0;border:0';
-  tip.innerHTML=`<small>${n+1} из ${STEPS.length}</small><h3>${t}</h3><p>${p}</p><div class="row">${n?'<button data-t="-1">Назад</button>':'<button data-t="x">Пропустить</button>'}<button class="go grow" data-t="1">${n==STEPS.length-1?'Готово':'Далее'}</button></div>`;
   tip.style.top=tip.style.bottom='';
-  if(!r)tip.style.top='30%';else if(r.top+r.height/2<innerHeight/2)tip.style.bottom='16px';else tip.style.top='16px'};
+  if(!r)tip.style.top='18%';else if(r.top+r.height/2<innerHeight/2)tip.style.bottom='12px';else tip.style.top='max(12px,env(safe-area-inset-top))'};
+ const PAT={'2/2':[2,2],'3/3':[3,3],'5/2':[5,2],'7/7':[7,7],'2/2/3':[2,2,3,2,2,3],'1/3':[1,3]};
+ const stop=()=>{run++;clearInterval(tick);box?.remove();box=null;try{localStorage.setItem('ritm-tour-3','1')}catch(e){}};
+ const show=async()=>{const my=++run;clearInterval(tick);const[sel,t,p,sc]=STEPS[n];cur=sel;
+  const el=find(sel);el?.scrollIntoView({block:'nearest'});
+  box.querySelector('#tip').innerHTML=`<div id="dots">${STEPS.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div><h3>${n&&n<STEPS.length-1?n+'. ':''}${t}</h3>${sc?SCENES[sc]():''}<p>${p}</p><div class="row">${n?'<button data-t="-1">Назад</button>':'<button data-t="x">Пропустить</button>'}<button class="go grow" data-t="1">${n==STEPS.length-1?'Готово':'Далее'}</button></div>`;
+  if(sc==='sched'){let k=0;const f=()=>{const key=Object.keys(PAT)[k++%6],a=PAT[key],out=[];let j=0;while(out.length<14){for(let q=0;q<a[j%a.length];q++)out.push(j%2==0);j++}
+    box.querySelectorAll('.pr b').forEach(b=>b.classList.toggle('on',b.textContent===key));
+    box.querySelector('#sg').innerHTML=out.slice(0,14).map((w,i)=>`<i class="c ${w?'':'o'}">${i+1}</i>`).join('')};f();tick=setInterval(f,1700)}
+  await sleep(90);if(my!==run||!box)return;place();setTimeout(()=>{if(my===run)place()},400)};
  const start=()=>{if(box)return;brush=null;paintBar();n=0;box=document.createElement('div');box.id='tour';box.innerHTML='<div id="spot"></div><div id="tip" role="dialog" aria-label="Обучение"></div>';
   box.onclick=e=>{const v=e.target.dataset.t;if(!v)return;if(v==='x'||(n+ +v)>=STEPS.length)return stop();n+=+v;show()};
   document.body.appendChild(box);show()};
  const d=draw;draw=function(){d.apply(this,arguments);const b=document.createElement('button');b.id='help';b.textContent='?';b.setAttribute('aria-label','Обучение');b.onclick=start;$('#tabs').appendChild(b)};
  draw();
- addEventListener('resize',()=>box&&show());
- let seen;try{seen=localStorage.getItem('ritm-tour')}catch(e){}
+ addEventListener('resize',place);
+ let seen;try{seen=localStorage.getItem('ritm-tour-3')}catch(e){}
  if(!seen)setTimeout(start,400);
 }
 </script>
@@ -483,5 +523,56 @@ function feedback(){
 <script>
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 try{navigator.storage?.persist?.()}catch(e){}
+</script>
+<style>
+input[type=color]{padding:3px;border-radius:12px;overflow:hidden;background:var(--card)}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:9px}
+input[type=color]::-moz-color-swatch{border:0;border-radius:9px}
+</style>
+<style>
+#cp{border:0;border-radius:22px;padding:16px;background:var(--card);color:var(--ink);width:min(92vw,360px);max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000a}
+#cp::backdrop{background:#000a}
+#cp h3{margin:0 0 10px}
+#cpv{height:54px;border-radius:14px;display:grid;place-items:center;font-weight:800;margin-bottom:12px;border:1px solid var(--line)}
+.cpg{display:grid;grid-template-columns:repeat(8,1fr);gap:7px;margin-bottom:12px}
+.cpg button{aspect-ratio:1;padding:0;min-height:0;border-radius:11px;border:2px solid transparent}
+.cpg button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+#cp label{display:block;font-size:12px;color:var(--mute)}
+#cp input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:26px;margin:5px 0 12px;padding:0;border-radius:13px;border:1px solid var(--line)}
+#cp input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #1e1f26;box-shadow:0 1px 6px #0006}
+#cp input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #1e1f26}
+#cx{width:100%;margin:0 0 12px;text-align:center;font-size:16px;letter-spacing:1px}
+</style>
+<script>
+{
+ const PAL=['#f2b33d','#e8a33d','#e0662f','#e5534b','#d6457a','#d9659b','#8b5cf6','#6d5dfc','#3b82f6','#38a3d8','#4bb79a','#10a37f','#7bc96f','#b5cc3a','#c9a227','#a1672f','#8d9cff','#94a3b8','#64748b','#475569','#f4f5f8','#bfc4cf','#2b2e38','#000000'];
+ const toHsl=x=>{const r=parseInt(x.slice(1,3),16)/255,g=parseInt(x.slice(3,5),16)/255,b=parseInt(x.slice(5,7),16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s=0;
+  if(d){s=d/(1-Math.abs(2*l-1));h=mx==r?((g-b)/d)%6:mx==g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[Math.round(h),Math.round(s*100),Math.round(l*100)]};
+ const toHex=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return'#'+[f(0),f(8),f(4)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')};
+ const pick=input=>{
+  let dlg=document.getElementById('cp');if(!dlg){dlg=document.createElement('dialog');dlg.id='cp';document.body.appendChild(dlg)}
+  const ok=/^#[0-9a-f]{6}$/i.test(input.value)?input.value:'#f2b33d';let[H,S,L]=toHsl(ok),hex=ok,fixed=ok.toLowerCase();
+  dlg.innerHTML=`<h3>Выберите цвет</h3><div id="cpv"></div><div class="cpg">${PAL.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>
+  <label>Тон<input type="range" id="cH" min="0" max="360"></label><label>Насыщенность<input type="range" id="cS" min="0" max="100"></label><label>Яркость<input type="range" id="cL" min="5" max="95"></label>
+  <input id="cx" maxlength="7" aria-label="Код цвета" autocapitalize="off" spellcheck="false"><div class="row"><button type="button" data-a="x">Отмена</button><button type="button" class="go grow" data-a="ok">Выбрать</button></div>`;
+  const q=s=>dlg.querySelector(s);
+  const upd=(skip)=>{hex=fixed||toHex(H,S,L);const v=q('#cpv');v.style.background=hex;v.style.color=L>60?'#1e1f26':'#fff';v.textContent=hex.toUpperCase();
+   q('#cH').value=H;q('#cS').value=S;q('#cL').value=L;
+   q('#cH').style.background='linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+   q('#cS').style.background=`linear-gradient(90deg,hsl(${H} 0% ${L}%),hsl(${H} 100% ${L}%))`;
+   q('#cL').style.background=`linear-gradient(90deg,#000,hsl(${H} ${S}% 50%),#fff)`;
+   if(skip!=='x')q('#cx').value=hex.toUpperCase();
+   dlg.querySelectorAll('.cpg button').forEach(b=>b.classList.toggle('on',b.dataset.c===hex))};
+  upd();
+  dlg.oninput=e=>{const t=e.target.id;if(t==='cH'||t==='cS'||t==='cL'){fixed=null;if(t==='cH')H=+e.target.value;else if(t==='cS')S=+e.target.value;else L=+e.target.value}else if(t==='cx'){const v=e.target.value.trim();if(/^#[0-9a-f]{6}$/i.test(v)){fixed=v.toLowerCase();[H,S,L]=toHsl(fixed);upd('x')}return}upd()};
+  dlg.onclick=e=>{const c=e.target.dataset.c,a=e.target.dataset.a;
+   if(c){fixed=c;[H,S,L]=toHsl(c);upd()}
+   else if(a==='x')dlg.close();
+   else if(a==='ok'){input.value=hex;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));dlg.close()}
+   else if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}};
+  dlg.showModal()};
+ document.addEventListener('click',e=>{const i=e.target.closest?.('input[type=color]');if(i){e.preventDefault();pick(i)}},true);
+}
 </script>
 </body></html>
