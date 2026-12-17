@@ -129,7 +129,7 @@ s+=Math.min(+p.night||0,h)*(+p.np||0);return Math.round(s*100)/100}
 function month(y,m){const t={hours:0,days:0,paid:0,off:0,vdays:0,hol:0,base:0,vac:0,plus:0,minus:0,cnt:{}};
 for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const x=info(iso(new Date(y,m,d)));t.plus+=x.plus;t.minus+=x.minus;if(!x.p)continue;t.cnt[x.p.name]=(t.cnt[x.p.name]||0)+1;t.hours+=x.hours;if(x.kind==='vac'){t.vac+=x.pay;t.vdays++}else{t.base+=x.pay;if(x.kind==='work'){t.days++;if(x.pay>0)t.paid++}else if(x.kind==='hol')t.hol++;else t.off++}}
 for(const k of['hours','base','vac','plus','minus'])t[k]=Math.round(t[k]*100)/100;t.total=Math.round((t.base+t.vac+t.plus-t.minus)*100)/100;return t}
-const rub=n=>n.toLocaleString('ru')+' ₽';
+const rub=n=>n.toLocaleString('ru')+(S.cfg?.cur===undefined?' ₽':S.cfg.cur?' '+S.cfg.cur:'');
 function draw(){
 repair();
 const c=C(),y=view.getFullYear(),m=view.getMonth();
@@ -151,7 +151,7 @@ $('#report').onclick=()=>report(y)}
 function report(y){const all=[...Array(12)].map((_,m)=>month(y,m)),max=Math.max(1,...all.map(t=>t.total)),sum=k=>all.reduce((a,t)=>a+t[k],0);
 open(`<div class="row"><button id="yp">‹</button><h3 class="grow" style="text-align:center">${y}</h3><button id="yn">›</button></div><b>За год: ${rub(sum('total'))}, ${sum('hours')} ч, смен: ${sum('days')}</b>`+all.map((t,m)=>`<section><b>${new Date(y,m,1).toLocaleString('ru',{month:'long'})}: ${rub(t.total)}</b><div class="bar" style="width:${Math.max(0,t.total)/max*100}%"></div><small>Часы: ${t.hours}, смен: ${t.days} (оплачено ${t.paid})<br>Выходных: ${t.off}, праздников: ${t.hol}, отпуск: ${t.vdays}<br>Смены: ${rub(t.base)}, отпускные: ${rub(t.vac)}<br>Доп. доход: ${rub(t.plus)}, расходы: ${rub(t.minus)}</small></section>`).join(''));
 $('#yp').onclick=()=>report(y-1);$('#yn').onclick=()=>report(y+1)}
-const D=$('#dlg'),open=h=>{D.oninput=null;D.innerHTML=h+'<div class="row"><button class="grow" data-x>Закрыть</button></div>';if(!D.open)D.showModal();D.focus();D.scrollTop=0};
+const D=$('#dlg'),open=h=>{D.oninput=null;h=String(h).replace(/, ₽/g,S.cfg?.cur===''?'':', '+(S.cfg?.cur||'₽'));D.innerHTML=h+'<div class="row"><button class="grow" data-x>Закрыть</button></div>';if(!D.open)D.showModal();D.focus();D.scrollTop=0};
 function day(k){const c=C(),T=types(c),o=(c.over||{})[k]||{},v=vac(k),x=info(k);let sel=o.shift?T.findIndex(p=>p.name==o.shift.name):-1,touched=false;
 open(`<h3>${k.split('-').reverse().join('.')}</h3>
 <div class="chips"><button data-s="-1">По графику</button>${T.map((p,i)=>`<button data-s="${i}" style="border-bottom:5px solid ${esc(p.color)}">${esc(p.name)}</button>`).join('')}</div>
@@ -206,7 +206,7 @@ const clean=({old,...x})=>x,n={...c,name,start,types:T.map(clean),phases:Q.map(q
 if(start!=c.start)n.anchors=[];
 const over={};for(const[k,o]of Object.entries(c.over||{})){const x=o.shift&&T.find(t=>t.old==o.shift.name);over[k]=x?{...o,shift:clean(x)}:o}n.over=over;
 if(isNew)S.cur=S.cals.length;S.cals[S.cur]=n;save();draw();D.close()};
-if($('#rmc'))$('#rmc').onclick=e=>{if(!sure){sure=true;e.target.textContent='Нажмите ещё раз, чтобы удалить';return}S.cals.splice(S.cur,1);S.cur=0;save();draw();D.close()}};
+if($('#rmc'))$('#rmc').onclick=e=>{if(!sure){sure=true;e.target.textContent='Удалить «'+name+'»? Нажмите ещё раз';return}try{localStorage.setItem('ritm_before_delete',JSON.stringify(S))}catch(_){}S.cals.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);save();draw();D.close()}};
 show();D.scrollTop=0}
 // кисть: выбрал смену и отмечаешь дни касанием
 let brush=null,hist=[];
@@ -237,8 +237,8 @@ $('#title').onclick=()=>year(view.getFullYear());
 $('#bak').onclick=()=>{open(`<p>Скопируйте этот текст, чтобы сохранить данные. Для восстановления вставьте его сюда.</p><textarea id="bk" rows="7">${esc(JSON.stringify(S))}</textarea><div class="row"><button class="grow go" id="cp">Скопировать</button><button class="grow" id="ok">Восстановить</button></div><div class="row"><button class="grow" id="dl">Скачать файл</button><label class="grow">Открыть файл<input type="file" id="fl" accept=".json,.txt" class="wide"></label></div><p id="er"></p>`);
 $('#cp').onclick=()=>{$('#bk').select();const ok=document.execCommand('copy');$('#er').textContent=ok?'Скопировано':'Выделите текст и скопируйте вручную'};
 const dl=$('#dl');dl.hidden=true;if(window.Android){dl.hidden=false;dl.textContent='Сохранить в файл';dl.onclick=()=>Android.saveFile('ritm-'+iso(new Date())+'.json',JSON.stringify(S))}
-if(!window.Android&&!window.claude){dl.hidden=false;dl.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='ritm-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
-window.claude?.use('downloads').then(d=>{if(!d)return;dl.hidden=false;dl.onclick=async()=>{try{await d.save({filename:'ritm-'+iso(new Date())+'.json',data:JSON.stringify(S)});$('#er').textContent='Файл сохранён.'}catch(e){$('#er').textContent='Файл не сохранён. Скопируйте текст вручную.'}}});
+if(!window.Android&&typeof window.claude?.use!=='function'){dl.hidden=false;dl.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='ritm-'+iso(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
+try{if(typeof window.claude?.use==='function')Promise.resolve(window.claude.use('downloads')).then(d=>{if(!d)return;dl.hidden=false;dl.onclick=async()=>{try{await d.save({filename:'ritm-'+iso(new Date())+'.json',data:JSON.stringify(S)});$('#er').textContent='Файл сохранён.'}catch(e){$('#er').textContent='Файл не сохранён. Скопируйте текст вручную.'}}}).catch(()=>{})}catch(e){}
 $('#fl').onchange=e=>e.target.files[0]?.text().then(t=>{$('#bk').value=t;$('#er').textContent='Файл прочитан. Нажмите «Восстановить».'});
 let prev=null;try{prev=localStorage.getItem('ritm_before_restore')}catch(e){}
 if(prev){$('#er').insertAdjacentHTML('beforebegin','<button class="wide" id="back">Вернуть данные до восстановления</button>');$('#back').onclick=()=>{$('#bk').value=prev;$('#er').textContent='Теперь нажмите «Восстановить».'}}
@@ -346,24 +346,25 @@ draw();
   day:()=>`<div class="sc day">${g7([13,14,15,16,17,18,19],['','o','tp','','o','o',''])}<div class="sheet"><b>Смена и часы</b><b>Заметка</b><b>Отпуск</b><b>Премия или штраф</b></div></div>`,
   brush:()=>`<div class="sc"><div class="pr"><b>День</b><b>Выходной</b><b class="pk">Праздник</b></div><div class="g7 rel">${[1,2,3,4,5,6,7].map(n=>`<i class="c p" style="animation-delay:${(n-1)*.3}s">${n}</i>`).join('')}<u class="fg"></u></div><div class="cap">Выберите «Праздник», зажмите палец и проведите по дням</div></div>`,
   hol:()=>`<div class="sc">${g7([1,2,3,4,5,6,7],['hd1','hd2','','','o','o',''])}<div class="cap"><s class="dr"></s> праздник &nbsp; <s class="do2"></s> сокращённый день</div></div>`,
-  note:()=>`<div class="sc ns"><div class="ta"><span class="typ">Сдать отчёт в 15:00</span></div><div class="g7"><i class="c">14</i><i class="c o">15<small class="nn">Сдать отчёт</small></i><i class="c">16</i></div><div class="cap">Запись видна прямо в клетке дня</div></div>`,
+  note:()=>`<div class="sc ns"><div class="ta"><span class="typ">Сдать отчёт в 15:00</span></div><div class="g7"><i class="c">14</i><i class="c o">15<small class="nn">Сдать отчёт</small></i><i class="c">16</i></div><div class="cap">Метка в клетке; текст можно включить в настройках</div></div>`,
   nlist:()=>`<div class="sc"><div class="ni a"><b>15.12</b>Сдать отчёт в 15:00</div><div class="ni"><b>20.12</b>Совещание в 10:00</div><div class="ni"><b>31.12</b>Забрать документы</div><div class="cap">Нажмите на запись: откроется этот день</div></div>`,
+  export:()=>`<div class="sc ex"><div class="pr"><b>Неделя</b><b class="on">Месяц</b><b>Год</b></div><div class="xl"><div class="xi"><i class="bx xm"></i><b>Выбрать все заметки</b></div><div class="xi"><i class="bx"></i>05.12 Совещание</div><div class="xi"><i class="bx"></i>20.12 Сдать отчёт</div></div><div class="cap">Галочка «Выбрать все» ставит и снимает все заметки</div></div>`,
   cfg:()=>`<div class="sc cf">${g7([1,2,3,4,5,6,7])}<div class="cap">Тема, цвет, форма клеток, начало недели</div></div>`};
  const STEPS=[
   [null,'«Универсальный календарь Ритм»','Календарь смен с часами, зарплатой, заметками и отпусками. Покажу главное за минуту.'],
-  ['#set','График','Нажмите «График», выберите готовый график или соберите свой, укажите дату начала цикла и оплату.','sched'],
-  ['#grid [data-d$="-15"]','День','Нажмите на любой день: можно сменить смену и часы, записать заметку, поставить отпуск, добавить премию или штраф.','day'],
-  ['#grid [data-d$="-15"]','Заметка к дню','Пишите заметку прямо в окне дня. Она сохраняется сразу и видна в самой клетке календаря.','note'],
-  ['#title','Месяцы и год','Листайте месяцы свайпом влево и вправо или стрелками. Нажмите на название месяца, чтобы увидеть весь год.'],
+  ['#grid [data-d$="-15"]','Ваши дни','Нажмите на день: можно сменить смену и часы, записать заметку, поставить отпуск, добавить премию или штраф.','day'],
+  ['#grid [data-d$="-15"]','Заметка к дню','Пишите заметку прямо в окне дня. Она сохраняется сразу, а в клетке появляется метка. Текст заметки в клетке включается в настройках.','note'],
+  ['#title','Месяцы и год','Листайте месяцы свайпом или стрелками. Нажмите на название месяца, чтобы увидеть весь год.'],
+  ['#calchip','Календари','Здесь переключаются календари, например «Работа» и «Личное». Нажмите, чтобы изменить график или удалить ненужный календарь.'],
   ['#br','Кисть','Быстро менять много дней сразу: нажмите «Кисть», выберите смену, «Праздник» или сокращённый день и проведите пальцем по дням. «Отменить» вернёт всё как было.','brush'],
   ['#grid .d.hol','Праздники','Красная точка на дне: праздник по календарю РФ. Оранжевая: сокращённый день. График они не меняют, отметьте их кистью.','hol'],
-  ['#today','Сегодня','Ваша смена сегодня, ближайшая перемена и полоска на две недели вперёд.'],
-  ['#stats','Итоги','Часы, количество смен и сумма за месяц. Кнопка «Доходы за год» открывает отчёт.'],
-  ['#list','Все заметки','Все записи списком по датам. Нажмите на запись, откроется этот день. Заметки входят в резервную копию.'+(A?' Заметка на завтра приходит в уведомлении и видна в виджете.':''),'nlist'],
-  ['#tabs','Календари','Например, «Работа» и «Личное»: у каждого свой график и заметки. Кнопка «+» добавляет новый.'],
-  ['#cfg','Настройки','Свой вид календаря.'+(A?' Здесь же уведомления о завтрашней смене и импорт из Google Календаря.':'')+' Там же «Обратная связь».','cfg'],
+  ['#list','Заметки','Все ваши записи списком по датам. Нажмите на запись, откроется этот день.','nlist'],
+  ['#set','График и оплата','Выберите готовый график или соберите свой, укажите дату начала цикла и оплату: за смену или за час.','sched'],
+  ['#more','Меню «Ещё»','Остальные действия лежат здесь. Какие четыре кнопки стоят внизу, вы выбираете сами в настройках.'],
+  ['#a-ex','Экспорт в текст','Выгрузите график за неделю, месяц, год или период и отметьте, какие заметки включить.','export'],
+  ['#a-cfg','Настройки','Настройте «Ритм» под себя: тема и цвета, вид клеток, нижнее меню, что показывать, валюта.'+(A?' Здесь же уведомления о завтрашней смене и импорт из Google Календаря.':''),'cfg'],
   ['#bak','Копия','Сохраняйте резервную копию в файл: она спасёт данные при смене телефона.'],
-  ['#help','Готово','Забыли что-то? Нажмите «?», и обучение начнётся снова.']];
+  ['#a-hp','Это всегда рядом','Забыли что-то? Откройте «Ещё» → «Обучение», и мы пройдём всё снова.']];
  const css2=document.createElement('style');
  css2.textContent=`#tip{max-height:84vh;overflow:auto}#dots{display:flex;gap:3px;margin:0 0 10px}#dots i{flex:1;height:3px;border-radius:2px;background:var(--line)}#dots i.on{background:var(--acc)}
  .sc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 12px;overflow:hidden;position:relative}
@@ -379,8 +380,11 @@ draw();
  .hd1:after,.hd2:after,.dr,.do2{background:#e5534b}.hd1:after,.hd2:after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:4px;animation:pl 1.4s infinite}.hd2:after,.do2{background:#e8a33d}.dr,.do2{display:inline-block;width:9px;height:9px;border-radius:5px}@keyframes pl{50%{transform:scale(1.6)}}
  .cf{animation:th 8s infinite steps(1)}@keyframes th{0%{background:#14161c}34%{background:#f4f5f8}67%{background:#14161c}}.cf .c{animation:cs 8s infinite steps(1)}@keyframes cs{0%{border-radius:3px;background:#8d9cffcc}34%{border-radius:8px;background:#3b82f6cc}67%{border-radius:50%;background:#10a37fcc}}
  .ns .ta{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13px;min-height:20px}.typ{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;max-width:0;border-right:2px solid var(--acc);animation:typ 6s infinite steps(19)}@keyframes typ{0%{max-width:0}40%,88%{max-width:20ch}100%{max-width:0}}
- .ns .g7{grid-template-columns:repeat(3,1fr)} .ns .c{flex-direction:column;display:flex;justify-content:center;height:44px}.nn{font-size:9px;font-weight:600;opacity:0;animation:nn 6s infinite}@keyframes nn{0%,42%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
+ .ns .g7{grid-template-columns:repeat(3,1fr)}.ns .c{flex-direction:column;display:flex;justify-content:center;height:44px}.nn{font-size:9px;font-weight:600;opacity:0;animation:nn 6s infinite}@keyframes nn{0%,42%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
  .ni{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px;font-size:13px}.ni b{margin-right:8px;color:var(--mute)}.ni.a{animation:ia 4s infinite}@keyframes ia{0%,35%{box-shadow:none}45%,70%{box-shadow:0 0 0 2px var(--acc)}80%,100%{box-shadow:none}}
+ .xi{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.xi b{font-size:13px}.bx{width:20px;height:20px;border-radius:6px;border:2px solid var(--acc);background:var(--acc);flex:none;display:grid;place-items:center;font-style:normal;animation:bxk 6s infinite steps(1)}.bx:after{content:"✓";font-size:12px;font-weight:800;color:#1e1f26;animation:bxc 6s infinite steps(1)}.xm{animation-name:bxk,bxp}.xm{animation-duration:6s,6s}
+ @keyframes bxk{0%{background:var(--acc)}40%{background:transparent}75%{background:var(--acc)}}@keyframes bxc{0%{opacity:1}40%{opacity:0}75%{opacity:1}}@keyframes bxp{36%,44%{box-shadow:0 0 0 4px #fff4}0%,35%,45%,100%{box-shadow:none}}
+ .compact .sc{display:none}
  @media(max-height:640px){.sc{display:none}}`;
  document.head.appendChild(css2);
  let n=0,box,run=0,tick,cur;
@@ -388,12 +392,14 @@ draw();
  const find=s=>{let e=s&&document.querySelector(s);if(!e&&s?.includes('.hol'))e=document.querySelector('#grid [data-d$="-15"]');const r=e?.getBoundingClientRect();return r&&r.width?e:null};
  const place=()=>{if(!box)return;const el=find(cur),r=el?.getBoundingClientRect(),s=box.querySelector('#spot'),tip=box.querySelector('#tip');
   s.style.cssText=r?`left:${r.left-4}px;top:${r.top-4}px;width:${r.width+8}px;height:${r.height+8}px`:'left:50%;top:50%;width:0;height:0;border:0';
-  tip.style.top=tip.style.bottom='';
-  if(!r)tip.style.top='18%';else if(r.top+r.height/2<innerHeight/2)tip.style.bottom='12px';else tip.style.top='max(12px,env(safe-area-inset-top))'};
+  const put=()=>{tip.style.top=tip.style.bottom='';
+   if(!r)tip.style.top='18%';else if(innerHeight-r.bottom>=r.top)tip.style.bottom='12px';else tip.style.top='max(12px,env(safe-area-inset-top))'};
+  tip.classList.remove('compact');put();
+  if(r){const q=tip.getBoundingClientRect();if(!(r.bottom+4<q.top||r.top-4>q.bottom)){tip.classList.add('compact');put()}}};
  const PAT={'2/2':[2,2],'3/3':[3,3],'5/2':[5,2],'7/7':[7,7],'2/2/3':[2,2,3,2,2,3],'1/3':[1,3]};
- const stop=()=>{run++;clearInterval(tick);box?.remove();box=null;try{localStorage.setItem('ritm-tour-3','1')}catch(e){}};
+ const stop=()=>{run++;clearInterval(tick);document.querySelector('#sheet')?.classList.remove('open');box?.remove();box=null;try{localStorage.setItem('ritm-tour-3','1')}catch(e){}};
  const show=async()=>{const my=++run;clearInterval(tick);const[sel,t,p,sc]=STEPS[n];cur=sel;
-  const el=find(sel);el?.scrollIntoView({block:'nearest'});
+  const raw=sel&&document.querySelector(sel);document.querySelector('#sheet')?.classList.toggle('open',!!raw?.closest('#spn'));document.querySelector('#calsheet')?.classList.remove('open');await sleep(60);const el=find(sel);el?.scrollIntoView({block:'nearest'});
   box.querySelector('#tip').innerHTML=`<div id="dots">${STEPS.map((_,i)=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div><h3>${n&&n<STEPS.length-1?n+'. ':''}${t}</h3>${sc?SCENES[sc]():''}<p>${p}</p><div class="row">${n?'<button data-t="-1">Назад</button>':'<button data-t="x">Пропустить</button>'}<button class="go grow" data-t="1">${n==STEPS.length-1?'Готово':'Далее'}</button></div>`;
   if(sc==='sched'){let k=0;const f=()=>{const key=Object.keys(PAT)[k++%6],a=PAT[key],out=[];let j=0;while(out.length<14){for(let q=0;q<a[j%a.length];q++)out.push(j%2==0);j++}
     box.querySelectorAll('.pr b').forEach(b=>b.classList.toggle('on',b.textContent===key));
@@ -436,45 +442,157 @@ main #brush .chips [data-b="x"]{order:2;grid-column:3/7}
 </script>
 <script>
 {
- const DEF={theme:'',acc:'',fill:32,num:16,radius:8,week:'mon',today:1,beat:1,stats:1,money:1,names:1,dots:1,anim:1};
+ const DEF={theme:'',acc:'',fill:32,num:16,radius:8,week:'mon',today:0,beat:1,stats:0,money:1,names:1,dots:1,anim:1,cell:'fill',hrs:0,nts:'dot',ns:11,gap:4,tdy:'ring',dim:1,line:1,cur:'₽',mode:'bar'};
+ const ALL=['now','br','list','set','bak','ex','yr','rep','cfg','fb','hp'],NM={now:'Сегодня',set:'График',br:'Кисть',list:'Заметки',bak:'Копия',ex:'Экспорт',yr:'Год',rep:'Доходы',cfg:'Настройки',fb:'Связь',hp:'Обучение'};
+ const IC={now:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/>',set:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',br:'<path d="M4 20l1-4 11-11 3 3L8 19z"/><path d="M14 7l3 3"/>',list:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/>',bak:'<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>',ex:'<path d="M12 15V4M8 8l4-4 4 4M5 14v6h14v-6"/>',yr:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',rep:'<path d="M5 19V9M12 19V5M19 19v-7"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',fb:'<path d="M4 5h16v11H9l-5 4z"/>',hp:'<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5V16h8v-2.5A6 6 0 0012 3z"/>',more:'<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'};
+ const icon=id=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[id]}</svg>`;
  const cfg=()=>{const c={...DEF,...S.cfg};if(c.radius>18)c.radius=18;return c};
+ const menu=()=>{const m=S.cfg?.menu||{},o=(m.order||[]).filter(x=>ALL.includes(x));return{order:[...o,...ALL.filter(x=>!o.includes(x))],on:(m.on||['now','br','list','set']).filter(x=>ALL.includes(x))}};
  const st=document.createElement('style');document.head.appendChild(st);
- const apply=()=>{const c=cfg(),R=document.documentElement;
-  const t=c.theme==='black'?'dark':c.theme;t?R.dataset.theme=t:delete R.dataset.theme;
+ st.dataset.k='cfg';
+ const fixed=document.createElement('style');
+ fixed.textContent=`#grid.sun>small:nth-child(6){color:var(--mute)}#grid.sun>small:nth-child(1){color:#d0455a}
+ #cfg{width:36px;flex:none;padding:0!important;display:grid;place-items:center}#cfg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+ .opt{margin:10px 0}.opt>b{display:block;margin-bottom:6px;font-size:13px;color:var(--mute)}
+ .seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;min-width:max-content;min-height:38px;padding:4px 10px;font-size:14px;white-space:nowrap}.seg .dot{flex:0 0 38px;min-width:38px;background:var(--c)}.seg .dot.on{background:var(--c);outline:3px solid var(--ink)}
+ details.sec{border-bottom:1px solid var(--line)}details.sec>summary{font-weight:800;padding:14px 0;cursor:pointer;list-style:none}details.sec>summary::-webkit-details-marker{display:none}details.sec>summary:after{content:"›";float:right;transition:transform .2s}details.sec[open]>summary:after{transform:rotate(90deg)}
+ .mrow{display:flex;align-items:center;gap:6px}.mrow .chk{flex:1;border:0}.mrow button{width:40px;min-height:36px;padding:0;flex:none}
+ #sheet{position:fixed;inset:0;z-index:60;display:none}#sheet.open{display:block}#sheet .bd{position:absolute;inset:0;background:#0008}
+ #spn{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;padding:22px 14px calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;animation:sheetup .22s ease-out}
+ #spn:before{content:"";position:absolute;top:8px;left:50%;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:var(--line)}
+ #spn button{min-height:64px;font-size:15px;padding:6px}@keyframes sheetup{from{transform:translateY(100%)}}
+ .d .hr2{display:block}
+
+ /* новый вид: шапка, строка статуса, нижняя панель, шторки */
+ #tabs{display:none!important}
+ #hd{align-items:center;gap:6px;margin-top:2px}
+ #hd #title{order:1;flex:1;min-width:0;text-align:left;background:none!important;border:0!important;box-shadow:none!important;font-size:24px;font-weight:800;padding:0 4px;text-transform:capitalize;white-space:nowrap}
+ #hd #title:after{content:" ▾";font-size:13px;color:var(--mute)}
+ #calchip{order:2;display:flex;align-items:center;gap:2px;max-width:42%;min-height:36px;padding:0 10px;border-radius:99px;font-size:14px;font-weight:600;flex:0 1 auto}#calchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #hd #prev{order:3}#hd #next{order:4}#hd #prev,#hd #next{width:36px;min-height:36px;padding:0;border-radius:50%;flex:none}
+ .ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}#calchip .ic{width:16px;height:16px}
+ #stline{display:flex;justify-content:space-between;gap:10px;padding:2px 6px 4px;font-size:13px;color:var(--mute)}#stline span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#stline b{color:var(--ink);font-weight:700;white-space:nowrap}
+ #acts{gap:2px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:5px;margin-bottom:max(4px,env(safe-area-inset-bottom))}
+ #acts>button,#spn>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;line-height:1.1}
+ #acts>button{flex:1 1 0;min-width:0;min-height:56px;padding:4px 2px;background:transparent!important;border:0!important;box-shadow:none;border-radius:16px;color:var(--mute)}
+ #acts>button:active{color:var(--ink)}
+ #spn>button{min-height:78px;font-size:13px;gap:6px}
+ .shx{position:fixed;inset:0;z-index:60;display:none}.shx.open{display:block}.shx .bd{position:absolute;inset:0;background:#0008}
+ .shx .pn{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:22px 14px calc(16px + env(safe-area-inset-bottom,0px));animation:sheetup .22s ease-out}
+ .shx .pn:before{content:"";position:absolute;top:8px;left:50%;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:var(--line)}
+ .shx h3{margin:0 0 10px}
+ .cr{display:flex;align-items:center;gap:6px;padding:4px 0}.cr .cs{flex:1;min-width:0;display:flex;align-items:center;gap:10px;justify-content:flex-start;text-align:left;border:0;background:transparent;min-height:46px;font-size:16px}.cr .cs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr .cs em{margin-left:auto;font-style:normal;color:var(--acc)}
+ .cr.sel .cs{font-weight:800}.cd{width:12px;height:12px;border-radius:50%;background:var(--acc);flex:none}.cr button:not(.cs){padding:0 12px;min-height:38px;font-size:13px}
+ .danger{color:#e5534b}.cr.warn{display:block;border:1px solid #e5534b66;border-radius:14px;padding:10px;margin:4px 0}.cr.warn p{margin:0 0 8px}
+ .shx .wide{margin-top:10px}
+ #tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}#tabs button{flex:0 0 auto}
+ #cfg,#help{position:sticky;z-index:2}#help{right:0}#cfg{right:44px}
+ .hint{color:var(--mute);font-size:13px;margin:4px 0 8px}.mrow span.grow{flex:1;font-size:15px}.mrow button{width:auto;min-width:40px;padding:0 10px}button:disabled{opacity:.4}
+ details.sub{border-bottom:0;margin-top:6px}details.sub>summary{font-weight:600;color:var(--mute)}
+ #rmc{color:#e5534b;margin:10px 0 0}`;
+ document.head.appendChild(fixed);
+ // нижнее меню: панель или шторка
+ const mk=(id,fn)=>{const b=document.createElement('button');b.id='a-'+id;b.className='grow';b.onclick=fn;return b};
+ const EL={now:$('#now'),set:$('#set'),br:$('#br'),list:$('#list'),bak:$('#bak'),ex:mk('ex',()=>typeof exportDlg==='function'&&exportDlg()),yr:mk('yr',()=>$('#title').click()),cfg:mk('cfg',()=>$('#cfg').click()),hp:mk('hp',()=>$('#help').click()),rep:mk('rep',()=>$('#report').click()),fb:mk('fb',()=>typeof feedback==='function'&&feedback())};
+ const sheet=document.createElement('div');sheet.id='sheet';sheet.innerHTML='<div class="bd"></div><div id="spn" role="dialog" aria-label="Меню"></div>';document.body.appendChild(sheet);
+ const more=document.createElement('button');more.id='more';more.className='grow';
+ const closeSheet=()=>sheet.classList.remove('open');
+ more.onclick=()=>sheet.classList.add('open');
+ sheet.querySelector('.bd').onclick=closeSheet;sheet.querySelector('#spn').addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(closeSheet,0)});
+ addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+ const arrange=()=>{const c=cfg(),{order,on}=menu(),bar=c.mode==='sheet'?[]:order.filter(x=>on.includes(x)),rest=order.filter(x=>!bar.includes(x)),A=$('#acts'),P=$('#spn');
+  ALL.forEach(x=>{if(!EL[x].dataset.ic){EL[x].dataset.ic=1;EL[x].innerHTML=icon(x)+'<span>'+NM[x]+'</span>'}});bar.forEach(x=>A.appendChild(EL[x]));rest.forEach(x=>P.appendChild(EL[x]));
+  if(rest.length){more.innerHTML=icon('more')+'<span>'+(c.mode==='sheet'?'Меню':'Ещё')+'</span>';A.appendChild(more)}else more.remove()};
+ // оформление и вид клеток
+ const apply=()=>{const c=cfg(),R=document.documentElement,t=c.theme==='black'?'dark':c.theme;t?R.dataset.theme=t:delete R.dataset.theme;
   st.textContent=(c.theme==='black'?':root[data-theme=dark]{--bg:#000;--card:#111318}':'')
   +(c.acc?`:root,:root:not([data-theme=light]),:root[data-theme=dark]{--acc:${c.acc}}`:'')
-  +`.d{font-size:${c.num}px}#grid{--r:${c.radius}px}`
-  +(c.today?'':'#today{display:none}')+(c.beat?'':'.beat{display:none}')+(c.stats?'':'#stats{display:none}')
+  +`.d{font-size:${c.num}px}#grid{--r:${c.radius}px;--ns:${c.ns}px;gap:${c.gap}px!important}main #grid .d small{font-size:var(--ns)}`
+  +(c.today?'':'#today{display:none}')+(c.line?'':'#stline{display:none}')+(c.beat?'':'.beat{display:none}')+(c.stats?'':'#stats{display:none}')
   +(c.money?'':'#stats .tiles>div:nth-child(2),#report{display:none}')
-  +(c.names?'':'.d small{display:none!important}')+(c.dots?'':'.d.hol:before,.d.sh:before{display:none}')
+  +(c.names?'':'.d small:not(.hr2):not(.nt){display:none!important}')+(c.dots?'':'.d.hol:before,.d.sh:before{display:none}')
   +(c.anim?'':'*,*::before,::backdrop{animation:none!important;transition:none!important}')
-  +'#grid.sun>small:nth-child(6){color:var(--mute)}#grid.sun>small:nth-child(1){color:#d0455a}'
-  +'#cfg{width:36px;flex:none;padding:0!important;display:grid;place-items:center}#cfg svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.opt{margin:10px 0}.opt>b{display:block;margin-bottom:6px;font-size:13px;color:var(--mute)}.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;min-width:max-content;min-height:38px;padding:4px 10px;font-size:14px;white-space:nowrap}.seg .dot{min-width:38px}.d small{font-size:min(10px,2.4vw);letter-spacing:-.3px;white-space:nowrap}.seg .dot{flex:0 0 38px;background:var(--c)}.seg .dot.on{background:var(--c);outline:3px solid var(--ink)}'};
- const seg=(title,key,list)=>`<div class="opt"><b>${title}</b><div class="seg">${list.map(([v,n])=>`<button data-k="${key}" data-v="${v}" class="${String(cfg()[key])===String(v)?'on':''}">${n}</button>`).join('')}</div></div>`;
- const yn=(title,key)=>seg(title,key,[[1,'Показывать'],[0,'Скрыть']]);
+  +'#grid.cs-line .d{background:var(--card)!important;border:2px solid var(--sc);color:var(--ink)}#grid.cs-bar .d{background:var(--card)!important;border-bottom:5px solid var(--sc)}'
+  +(c.nts==='text'?'.d .nt{display:block!important;padding:0 4px;text-overflow:ellipsis;color:var(--ink)}':'')+(c.nts==='off'?'.d.note:after{display:none!important}':'')
+  +(c.tdy==='bold'?'.d.today{outline:3px solid var(--acc)!important;box-shadow:inset 0 0 0 3px var(--acc)}':'')+(c.tdy==='off'?'.d.today{outline:none!important}':'')
+  +(c.dim?'#grid .d.off{opacity:.5}':'');
+  arrange()};
+ const OPEN=new Set();
+ const PRE={'Классика':{cell:'fill',fill:32,radius:8,gap:4,num:16,ns:11,tdy:'ring',dim:0,hrs:0},'Минимализм':{cell:'bar',fill:32,radius:8,gap:4,num:16,ns:11,tdy:'ring',dim:1,hrs:0},'Контраст':{cell:'fill',fill:60,radius:8,gap:4,num:20,ns:13,tdy:'bold',dim:0,hrs:0},'Компактно':{cell:'fill',fill:32,radius:2,gap:2,num:14,ns:9,tdy:'ring',dim:0,hrs:0}};
  function panel(){
-  const top=D.scrollTop;
+  const top=D.scrollTop,c=cfg(),{order,on}=menu(),sheet=c.mode==='sheet',onL=order.filter(x=>on.includes(x)),offL=order.filter(x=>!on.includes(x)),full=onL.length>=4;
+  const seg=(t,k,l)=>`<div class="opt"><b>${t}</b><div class="seg">${l.map(([v,n])=>`<button data-k="${k}" data-v="${v}" class="${String(c[k])===String(v)?'on':''}">${n}</button>`).join('')}</div></div>`;
+  const yn=(t,k)=>seg(t,k,[[1,'Да'],[0,'Нет']]);
+  const sec=(t,b,cls='')=>`<details class="sec ${cls}" data-s="${t}" ${OPEN.has(t)?'open':''}><summary>${t}</summary>${b}</details>`;
+  const mv=id=>`<button data-mv="-1:${id}" aria-label="Выше">↑</button><button data-mv="1:${id}" aria-label="Ниже">↓</button>`;
+  const row=(id,extra)=>`<div class="mrow"><span class="grow">${NM[id]}</span>${extra}</div>`;
+  const swatch=['','#3b82f6','#10a37f','#e0662f','#d6457a','#8b5cf6'].map(v=>`<button class="dot ${c.acc===v?'on':''}" style="--c:${v||'#8d9cff'}" data-k="acc" data-v="${v}" aria-label="${v||'Стандартный'}"></button>`).join('');
+  const menuHtml=seg('Вид меню','mode',[['bar','Панель'],['sheet','Шторка']])
+   +`<p class="hint">${sheet?'Внизу одна кнопка «Меню», все действия выезжают снизу.':'Четыре главные кнопки стоят внизу, остальные лежат в «Ещё».'}</p>`
+   +(sheet?'<div class="opt"><b>Порядок кнопок</b></div>'+order.map(id=>row(id,mv(id))).join('')
+    :`<div class="opt"><b>На панели: ${onL.length} из 4</b></div>`+onL.map(id=>row(id,mv(id)+`<button data-off="${id}">В шторку</button>`)).join('')
+     +'<div class="opt"><b>В шторке «Ещё»</b></div>'+(offL.length?offL.map(id=>row(id,`<button data-on="${id}" ${full?'disabled':''}>На панель</button>`)).join(''):'<p class="hint">Пусто: все кнопки на панели.</p>')
+     +(full&&offL.length?'<p class="hint">Панель заполнена. Отправьте одну кнопку в шторку, чтобы поставить другую.</p>':''));
+  const cellsMore=seg('Расстояние','gap',[[2,'Плотно'],[4,'Обычно'],[8,'Свободно']])+seg('Цифры','num',[[14,'Мелкие'],[16,'Обычные'],[20,'Крупные']])+seg('Название смены','ns',[[9,'Мелкое'],[11,'Обычное'],[13,'Крупное']])+yn('Показывать названия','names')+yn('Показывать часы в клетке','hrs')+seg('Заметка в клетке','nts',[['dot','Точка'],['text','Текст'],['off','Нет']])+yn('Точки праздников','dots')+seg('Сегодня','tdy',[['ring','Рамка'],['bold','Жирная'],['off','Без отметки']])+seg('Выходные дни','dim',[[0,'Обычные'],[1,'Приглушённые']]);
   open('<h3 style="margin:0">Настройки</h3>'
-  +seg('Тема','theme',[['','Авто'],['light','Светлая'],['dark','Тёмная'],['black','Чёрная']])
-  +`<div class="opt"><b>Цвет кнопок</b><div class="seg">${['','#3b82f6','#10a37f','#e0662f','#d6457a','#8b5cf6'].map(v=>`<button class="dot ${cfg().acc===v?'on':''}" style="--c:${v||'#8d9cff'}" data-k="acc" data-v="${v}" aria-label="${v||'Стандартный'}"></button>`).join('')}<input type="color" id="own" value="${cfg().acc||'#8d9cff'}" aria-label="Свой цвет"></div></div>`
-  +seg('Яркость клеток','fill',[[18,'Мягкая'],[32,'Обычная'],[60,'Яркая']])
-  +seg('Цифры','num',[[14,'Мелкие'],[16,'Обычные'],[20,'Крупные']])
-  +seg('Форма клеток','radius',[[2,'Квадрат'],[8,'Мягкие'],[18,'Круглые']])
-  +seg('Неделя начинается','week',[['mon','С понедельника'],['sun','С воскресенья']])
-  +yn('Названия смен в клетках','names')+yn('Точки праздников','dots')+yn('Карточка «Сегодня»','today')+yn('Полоска на 14 дней','beat')+yn('Часы и итоги','stats')+yn('Деньги','money')
-  +seg('Анимации','anim',[[1,'Включены'],[0,'Выключены']])
-  +'<div class="row"><button class="grow" id="fb">✉️ Обратная связь</button></div>'
-  +'<div class="row"><button class="grow" id="shifts">Смены и их цвета</button><button class="grow" id="reset">Сбросить вид</button></div>');
+  +`<div class="opt"><b>Быстрые стили</b><div class="seg">${Object.keys(PRE).map(n=>`<button data-pre="${n}">${n}</button>`).join('')}</div></div>`
+  +sec('Оформление',seg('Тема','theme',[['','Авто'],['light','Светлая'],['dark','Тёмная'],['black','Чёрная']])+`<div class="opt"><b>Цвет кнопок</b><div class="seg">${swatch}<input type="color" id="own" value="${c.acc||'#8d9cff'}" aria-label="Свой цвет"></div></div>`+seg('Анимации','anim',[[1,'Включены'],[0,'Выключены']]))
+  +sec('Клетки',seg('Стиль','cell',[['fill','Заливка'],['line','Контур'],['bar','Полоска']])+seg('Яркость заливки','fill',[[18,'Мягкая'],[32,'Обычная'],[60,'Яркая']])+seg('Форма','radius',[[2,'Квадрат'],[8,'Мягкие'],[18,'Круглые']])+sec('Ещё про клетки',cellsMore,'sub'))
+  +sec('Нижнее меню',menuHtml)
+  +sec('Экран',seg('Неделя начинается','week',[['mon','С понедельника'],['sun','С воскресенья']])+yn('Строка «Сегодня» и итоги','line')+yn('Большая карточка «Сегодня»','today')+yn('Полоска на 14 дней в ней','beat')+yn('Плитка с часами внизу','stats')+yn('Деньги','money')+seg('Валюта','cur',[['₽','₽'],['$','$'],['€','€'],['Br','Br'],['₸','₸'],['грн','грн'],['','Без']]))
+  +sec('Ещё',(window.Android?'<div class="opt"><b>Функции</b><div class="seg"><button id="rem">🔔 Уведомления</button><button id="gcal">📅 Google Календарь</button></div></div>':'')+'<div class="row" style="margin:10px 0"><button class="grow" id="fb">✉️ Обратная связь</button></div><div class="row"><button class="grow" id="shifts">Смены и их цвета</button><button class="grow" id="reset">Сбросить вид</button></div>'));
   D.scrollTop=top;
   const set=(k,v)=>{S.cfg={...S.cfg,[k]:v};save();draw();panel()};
+  const setMenu=(o,n)=>{S.cfg={...S.cfg,menu:{order:o,on:n}};save();draw();panel()};
   D.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const v=b.dataset.v,k=b.dataset.k;set(k,typeof DEF[k]==='number'?+v:v)});
+  D.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{S.cfg={...S.cfg,...PRE[b.dataset.pre]};save();draw();panel()});
+  D.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>{if(!full)setMenu(order,[...on,b.dataset.on])});
+  D.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>setMenu(order,on.filter(x=>x!==b.dataset.off)));
+  D.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const[d,id]=b.dataset.mv.split(':'),L=sheet?order:onL,i=L.indexOf(id),j=i+ +d;if(j<0||j>=L.length)return;const o=[...order],x=o.indexOf(L[i]),y=o.indexOf(L[j]);[o[x],o[y]]=[o[y],o[x]];setMenu(o,on)});
+  D.querySelectorAll('details.sec').forEach(d=>d.ontoggle=()=>{d.open?OPEN.add(d.dataset.s):OPEN.delete(d.dataset.s)});
   $('#own').onchange=e=>set('acc',e.target.value);
+  if(window.Android){$('#rem').onclick=()=>Android.reminder();$('#gcal').onclick=()=>Android.calendar()}
   $('#fb').onclick=()=>feedback();
   $('#shifts').onclick=()=>$('#set').click();
   $('#reset').onclick=()=>{delete S.cfg;save();draw();panel()};
  }
- const d=draw;draw=function(){d.apply(this,arguments);apply();const c=cfg(),g=$('#grid');
-  g.querySelectorAll('[data-d]').forEach(e=>{const p=info(e.dataset.d).p;if(p)e.style.background=`color-mix(in srgb,${p.color} ${c.fill}%,var(--card))`});
+ // кнопка «Удалить календарь» поднимается к названию, чтобы её было видно
+ new MutationObserver(()=>{const r=D.querySelector('#rmc'),n=D.querySelector('#nm')?.closest('label');if(r&&n&&r.previousElementSibling!==n){n.after(r);if(!D.querySelector('#rmh')){r.insertAdjacentHTML('afterend','<p class="hint" id="rmh">Пропадут график, заметки и отпуска этого календаря.</p>')}}}).observe(D,{childList:true});
+
+ // ---- новая шапка и календари
+ const hd=$('#title').parentElement;hd.id='hd';
+ const chip=document.createElement('button');chip.id='calchip';chip.innerHTML='<span id="calnm"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+ hd.insertBefore(chip,$('#prev'));
+ const stl=document.createElement('div');stl.id='stline';stl.innerHTML='<span id="stl"></span><b id="stm"></b>';hd.after(stl);
+ const mkSheet=id=>{const s=document.createElement('div');s.id=id;s.className='shx';s.innerHTML='<div class="bd"></div><div class="pn"></div>';document.body.appendChild(s);s.querySelector('.bd').onclick=()=>s.classList.remove('open');return s};
+ const calS=mkSheet('calsheet'),calP=calS.querySelector('.pn');let ask=-1;
+ const renderCal=()=>{calP.innerHTML='<h3>Календари</h3>'+S.cals.map((c,i)=>ask===i
+   ?`<div class="cr warn"><p>Удалить «${esc(c.name)}»? Пропадут график, заметки и отпуска этого календаря.</p><div class="row"><button data-no>Отмена</button><button class="danger" data-yes="${i}">Удалить</button></div></div>`
+   :`<div class="cr ${i===S.cur?'sel':''}"><button class="cs" data-sel="${i}"><i class="cd"></i><span>${esc(c.name)}</span>${i===S.cur?'<em>✓</em>':''}</button><button data-edit="${i}">График</button>${S.cals.length>1?`<button class="danger" data-ask="${i}">Удалить</button>`:''}</div>`).join('')
+   +'<button class="wide" data-new>+ Новый календарь</button>'+(S.cals.length<2?'<p class="hint">Единственный календарь удалить нельзя.</p>':'')};
+ const pickCal=i=>document.querySelector(`#tabs [data-c="${i}"]`)?.click();
+ calP.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,close=()=>calS.classList.remove('open');
+  if(d.sel!=null){close();pickCal(d.sel)}
+  else if(d.edit!=null){close();pickCal(d.edit);setTimeout(()=>$('#set').click(),30)}
+  else if(d.new!=null){close();pickCal('new')}
+  else if(d.ask!=null){ask=+d.ask;renderCal()}
+  else if(d.no!=null){ask=-1;renderCal()}
+  else if(d.yes!=null){const i=+d.yes;try{localStorage.setItem('ritm_before_delete',JSON.stringify(S))}catch(_){}
+   S.cals.splice(i,1);if(i<S.cur)S.cur--;else if(i===S.cur)S.cur=Math.max(0,i-1);ask=-1;save();draw();renderCal()}};
+ chip.onclick=()=>{ask=-1;renderCal();calS.classList.add('open')};
+ addEventListener('keydown',e=>{if(e.key==='Escape')calS.classList.remove('open')});
+ const status=()=>{const c=cfg(),t=new Date(),x=info(iso(t));let a='';
+  if(x.p){const nm=x.p.name;let nx='',n=0;for(let i=1;i<=30;i++){const y=info(iso(new Date(t.getFullYear(),t.getMonth(),t.getDate()+i)));if((y.p?.name||'')!==nm){nx=y.p?.name||'';n=i;break}}
+   a='Сегодня: '+nm+(nx?` · ${nx} ${n===1?'завтра':'через '+n+' дн.'}`:'')}else a='График не задан';
+  const M=month(view.getFullYear(),view.getMonth());
+  $('#stl').textContent=a;$('#stm').textContent=`${M.hours} ч · ${M.days} смен${c.money&&M.total?' · '+rub(M.total):''}`;$('#calnm').textContent=C().name};
+ const d=draw;draw=function(){d.apply(this,arguments);apply();status();const c=cfg(),g=$('#grid');
+  g.classList.remove('cs-fill','cs-line','cs-bar');g.classList.add('cs-'+c.cell);
+  g.querySelectorAll('[data-d]').forEach(e=>{const k=e.dataset.d,x=info(k),p=x.p;
+   e.style.setProperty('--sc',p?.color||'transparent');
+   e.style.background=p&&c.cell==='fill'?`color-mix(in srgb,${p.color} ${c.fill}%,var(--card))`:'';
+   e.classList.toggle('off',x.kind==='off'||x.kind==='hol');
+   if(c.hrs&&x.hours>0&&!e.querySelector('.hr2'))e.insertAdjacentHTML('beforeend',`<small class="hr2">${x.hours} ч</small>`)});
   g.classList.toggle('sun',c.week==='sun');
   if(c.week==='sun'){const head=g.querySelectorAll(':scope>small');g.prepend(head[6]);
    const blank=g.querySelectorAll(':scope>span');if(view.getDay()===0)blank.forEach(x=>x.remove());else head[5].after(document.createElement('span'))}
@@ -511,7 +629,7 @@ function feedback(){
  // название должно целиком помещаться в клетку: сначала уменьшаем, потом сокращаем
  const fit=()=>document.querySelectorAll('#grid .d small:not(.nt)').forEach(s=>{const max=s.parentElement.clientWidth-2;
   s.style.cssText='';if(max<=0||s.offsetWidth<=max)return;
-  s.style.fontSize=Math.max(9,11*max/s.offsetWidth)+'px';
+  s.style.fontSize=Math.max(9,parseFloat(getComputedStyle(s).fontSize)*max/s.offsetWidth)+'px';
   const w=s.offsetWidth;if(w<=max)return;
   // слово не сокращаем: чуть сужаем, а очень длинное название переносим на вторую строку
   if(max/w>=.8){s.style.transform=`scaleX(${max/w})`;s.style.marginInline=`${(max-w)/2}px`}
@@ -573,6 +691,60 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:9px}
    else if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}};
   dlg.showModal()};
  document.addEventListener('click',e=>{const i=e.target.closest?.('input[type=color]');if(i){e.preventDefault();pick(i)}},true);
+}
+</script>
+<style>
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.chk input{width:22px!important;height:22px;min-height:0!important;flex:none;margin:0!important;padding:0!important;accent-color:var(--acc)}
+.chk input{-webkit-appearance:none;appearance:none;border:2px solid var(--mute);border-radius:7px;background:transparent center/78% no-repeat;cursor:pointer}
+.chk input:checked{background-color:var(--acc);border-color:var(--acc);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%231e1f26' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.chk input:indeterminate{background-color:var(--acc);border-color:var(--acc);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12h12' fill='none' stroke='%231e1f26' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
+#xr[hidden]{display:none}
+.chk b{color:var(--mute);margin-right:4px}
+#xout{width:100%;font:12px/1.4 ui-monospace,monospace;margin:10px 0}
+#xnl{max-height:190px;overflow:auto;margin-bottom:4px}
+</style>
+<script>
+{
+ const fmt=k=>k.slice(8)+'.'+k.slice(5,7)+'.'+k.slice(0,4),WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+ function exportDlg(){
+  const c=C(),st={p:'m',from:iso(view),to:iso(view),h:true,sel:new Set()};
+  const range=()=>{const y=view.getFullYear(),m=view.getMonth();if(st.p==='w'){const t=new Date(),b=t.getFullYear()===y&&t.getMonth()===m?t:new Date(y,m,1),s=new Date(b.getFullYear(),b.getMonth(),b.getDate()-(b.getDay()-(S.cfg?.week==='sun'?0:1)+7)%7);return[iso(s),iso(new Date(s.getFullYear(),s.getMonth(),s.getDate()+6))]}if(st.p==='y')return[`${y}-01-01`,`${y}-12-31`];
+   if(st.p==='r'){const a=st.from||iso(view),b=st.to||a;return a<=b?[a,b]:[b,a]}return[iso(new Date(y,m,1)),iso(new Date(y,m+1,0))]};
+  const days=()=>{const[a,z]=range(),o=[];for(let d=new Date(a+'T12:00');iso(d)<=z&&o.length<732;d.setDate(d.getDate()+1))o.push(iso(d));return o};
+  const nk=()=>{const[a,z]=range();return Object.keys(c.notes).filter(k=>k>=a&&k<=z&&c.notes[k]).sort()};
+  const text=()=>{const[a,z]=range();let w=0,hs=0;
+   const L=days().map(k=>{const x=info(k),d=new Date(k+'T12:00');if(x.kind==='work')w++;hs+=x.hours;
+    let s=`${k.slice(8)}.${k.slice(5,7)} ${WD[d.getDay()]} — ${x.p?.name||'нет смены'}${st.h&&x.hours>0?` (${x.hours} ч)`:''}`;
+    if(st.sel.has(k)&&c.notes[k])s+='\n    Заметка: '+String(c.notes[k]).replace(/\n/g,'\n    ');return s});
+   return `${c.name}\n${fmt(a)} – ${fmt(z)}\n\n${L.join('\n')}\n\nСмен: ${w}${st.h?`, часов: ${Math.round(hs*100)/100}`:''}`};
+  const R=s=>D.querySelector(s);
+  const sync=()=>{const all=nk(),n=all.length,s=all.filter(k=>st.sel.has(k)).length,m=R('#xall');m.checked=n>0&&s===n;m.indeterminate=s>0&&s<n;m.disabled=!n;R('#xout').value=text()};
+  const notes=()=>{st.sel=new Set(nk());R('#xnl').innerHTML=nk().map(k=>`<label class="chk"><input type="checkbox" data-k="${k}" checked><span><b>${k.slice(8)}.${k.slice(5,7)}</b>${esc(c.notes[k])}</span></label>`).join('')||'<p>В этом периоде заметок нет.</p>';sync()};
+  open(`<div id="xroot"><h3 style="margin:0 0 10px">Экспорт графика</h3>
+   <div class="seg" id="xp"><button data-p="w">Неделя</button><button data-p="m" class="on">Месяц</button><button data-p="y">Год</button><button data-p="r">Период</button></div>
+   <div class="row" id="xr" hidden style="margin-top:8px"><input type="date" id="xf" class="grow" aria-label="С"><input type="date" id="xt" class="grow" aria-label="По"></div>
+   <label class="chk"><input type="checkbox" id="xh" checked><span>Показывать часы</span></label>
+   <div class="opt"><b>Заметки</b></div>
+   <label class="chk"><input type="checkbox" id="xall"><span><b style="color:inherit">Выбрать все заметки</b></span></label>
+   <div id="xnl"></div><textarea id="xout" rows="9" readonly aria-label="Текст графика"></textarea>
+   <div class="row"><button class="grow" id="xcopy">Копировать</button><button class="grow go" id="xshare">Поделиться</button></div><p id="xmsg" role="status"></p></div>`);
+  R('#xf').value=R('#xt').value=iso(view);st.from=st.to=iso(view);
+  D.querySelectorAll('#xp button').forEach(b=>b.onclick=()=>{st.p=b.dataset.p;D.querySelectorAll('#xp button').forEach(x=>x.classList.toggle('on',x===b));R('#xr').hidden=st.p!=='r';notes()});
+  D.onchange=e=>{const t=e.target;if(!t.closest('#xroot'))return;
+   if(t.id==='xall'){st.sel=t.checked?new Set(nk()):new Set();D.querySelectorAll('#xnl input').forEach(i=>i.checked=t.checked)}
+   else if(t.dataset.k){t.checked?st.sel.add(t.dataset.k):st.sel.delete(t.dataset.k)}
+   else if(t.id==='xh')st.h=t.checked;
+   else if(t.id==='xf'||t.id==='xt'){st.from=R('#xf').value;st.to=R('#xt').value;notes();return}
+   sync()};
+  R('#xcopy').onclick=async()=>{const v=R('#xout').value;let ok=false;try{await navigator.clipboard.writeText(v);ok=true}catch(e){}
+   if(!ok){const o=R('#xout');o.removeAttribute('readonly');o.select();try{ok=document.execCommand('copy')}catch(e){}o.setAttribute('readonly','')}
+   R('#xmsg').textContent=ok?'Скопировано':'Не удалось скопировать. Выделите текст вручную.'};
+  R('#xshare').onclick=async()=>{const v=R('#xout').value;
+   if(window.Android?.shareText)return Android.shareText(v);
+   try{await navigator.share({text:v})}catch(e){if(e.name!=='AbortError')R('#xmsg').textContent='Здесь меню отправки недоступно. Нажмите «Копировать».'}};
+  notes()}
+ $('#bak').addEventListener('click',()=>{if(!D.querySelector('#exp'))D.insertAdjacentHTML('afterbegin','<button class="wide" id="exp" style="margin-bottom:10px">Экспорт графика в текст</button>');D.querySelector('#exp').onclick=exportDlg});
 }
 </script>
 </body></html>
